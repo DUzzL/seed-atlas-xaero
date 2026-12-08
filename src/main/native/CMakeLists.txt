@@ -11,8 +11,8 @@ set(SEEDATLAS_SOURCE_DIR "" CACHE PATH "Optional local Seed Atlas checkout")
 if(NOT SEEDATLAS_SOURCE_DIR)
     include(FetchContent)
     FetchContent_Declare(seedatlas_source
-        URL https://codeload.github.com/DUzzL/Seed-Atlas/tar.gz/afe92141a1e49c838f95cccb082fd3b0b4cd4b8c
-        URL_HASH SHA256=71b23c89984ddea5fea18b53e015812a840255f2f56d346ff7b2d36a80c53268
+        URL https://codeload.github.com/DUzzL/Seed-Atlas/tar.gz/e129985ab4c89d3cddf0821bf79add943ddca0b3
+        URL_HASH SHA256=1c5a3965f0fa21e32ad4a582d985872eb44659036fab86126f7456784f48f631
         SOURCE_SUBDIR seedatlas-no-cmake-subdirectory
     )
     FetchContent_MakeAvailable(seedatlas_source)
@@ -30,6 +30,8 @@ set(SEEDATLAS_ENGINE_SOURCES
     "${SEEDATLAS_ENGINE_DIR}/noise.c"
     "${SEEDATLAS_ENGINE_DIR}/util.c"
     "${SEEDATLAS_ENGINE_DIR}/quadbase.c"
+    "${SEEDATLAS_ENGINE_DIR}/strongholds.c"
+    "${SEEDATLAS_ENGINE_DIR}/eyesearch.c"
 )
 
 # The upstream engine contains C11 variable-length arrays. MSVC's C frontend

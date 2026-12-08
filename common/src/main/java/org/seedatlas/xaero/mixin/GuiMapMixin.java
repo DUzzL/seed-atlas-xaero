@@ -145,7 +145,7 @@ abstract class GuiMapMixin {
             button -> SeedAtlasClientState.openSettings(map), () -> atlasTooltip);
         map.addButton(this.seedAtlas$settingsButton);
         if (xaeroSettings != null) {
-            xaeroSettings.visible = false;
+            xaeroSettings.setVisible(false);
             xaeroSettings.active = false;
         }
 
@@ -166,13 +166,13 @@ abstract class GuiMapMixin {
         SeedAtlasXaeroIntegration.synchronizeRevision();
         seedAtlas$observeXaeroView();
         if (this.seedAtlas$layerButton != null) {
-            this.seedAtlas$layerButton.visible = !GuiMap.hiddenUI;
+            this.seedAtlas$layerButton.setVisible(!GuiMap.hiddenUI);
         }
         if (this.seedAtlas$settingsButton != null) {
-            this.seedAtlas$settingsButton.visible = !GuiMap.hiddenUI;
+            this.seedAtlas$settingsButton.setVisible(!GuiMap.hiddenUI);
         }
         if (this.seedAtlas$mapSettingsButton != null) {
-            this.seedAtlas$mapSettingsButton.visible = !GuiMap.hiddenUI;
+            this.seedAtlas$mapSettingsButton.setVisible(!GuiMap.hiddenUI);
         }
         long revision = SeedAtlasClientState.revision();
         if (revision == this.seedAtlas$displayedRevision) {

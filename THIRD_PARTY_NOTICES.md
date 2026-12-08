@@ -4,7 +4,7 @@
 
 The generation engine, its C ABI for the mods (`seedatlas-sax`) and the
 bundled Seed Atlas icons are sourced from https://github.com/DUzzL/Seed-Atlas
-(the engine and the ABI at commit afe92141a1e49c838f95cccb082fd3b0b4cd4b8c, see
+(the engine and the ABI at commit e129985ab4c89d3cddf0821bf79add943ddca0b3, see
 `src/main/native/CMakeLists.txt`). Seed Atlas derives from
 https://github.com/Cubitect/cubiomes-viewer (GPLv3).
 

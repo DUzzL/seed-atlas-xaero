@@ -31,7 +31,7 @@ import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import org.seedatlas.xaero.integration.biome.OverworldTerrainSampler.SurfaceGrid;
 
-/** Standalone vanilla 26.3 base-column checks; no game, world or chunks are constructed. */
+/** Standalone vanilla 26.4 base-column checks; no game, world or chunks are constructed. */
 public final class OverworldTerrainSamplerTest {
     private static final long SEED = 2842062689604764280L;
     private static HolderLookup.Provider lookup;
@@ -42,7 +42,7 @@ public final class OverworldTerrainSamplerTest {
         invalidAreas();
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        check(SharedConstants.getCurrentVersion().name().equals("26.3"), "Requires Minecraft 26.3");
+        check(SharedConstants.getCurrentVersion().name().equals("26.4"), "Requires Minecraft 26.4");
         lookup = VanillaRegistries.createWorldLookup();
         biomes = MultiNoiseBiomeSource.createFromPreset(lookup.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST)
                 .getOrThrow(MultiNoiseBiomeSourceParameterLists.OVERWORLD));
@@ -106,9 +106,10 @@ public final class OverworldTerrainSamplerTest {
     private static Reference reference(long seed, boolean large) {
         var settings = lookup.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(
                 large ? NoiseGeneratorSettings.LARGE_BIOMES : NoiseGeneratorSettings.OVERWORLD);
-        return new Reference(new NoiseBasedChunkGenerator(biomes, settings),
-                RandomState.create(lookup.lookupOrThrow(Registries.NOISE), seed, settings.value()),
-                LevelHeightAccessor.create(settings.value().noiseSettings().minY(), settings.value().noiseSettings().height()));
+        var generator = new NoiseBasedChunkGenerator(biomes, settings);
+        var height = LevelHeightAccessor.create(settings.value().noiseSettings().minY(), settings.value().noiseSettings().height());
+        return new Reference(generator,
+                RandomState.createForGenerator(lookup.lookupOrThrow(Registries.NOISE), seed, generator, height), height);
     }
 
     private static void baseColumnParity() {
@@ -147,12 +148,19 @@ public final class OverworldTerrainSamplerTest {
         check(found.size() == 4, "Parity includes ocean, beach, swamp and mountain biome columns");
     }
 
+    /** A column's solid blocks are null in 26.4; any solid block does for these checks. */
+    private static net.minecraft.world.level.block.state.BlockState block(
+            net.minecraft.world.level.levelgen.NoiseColumn column, int y) {
+        var block = column.getBlock(y);
+        return block == null ? net.minecraft.world.level.block.Blocks.STONE.defaultBlockState() : block;
+    }
+
     private static void parity(Reference reference, SurfaceGrid area, int index, int x, int z) {
         var column = reference.generator.getBaseColumn(x, z, reference.height, reference.state);
         int top = reference.height.getMinY() - 1;
         int floor = top;
         for (int y = reference.height.getMaxY(); y >= reference.height.getMinY(); --y) {
-            var block = column.getBlock(y);
+            var block = block(column, y);
             if (block.isAir()) continue;
             if (top < reference.height.getMinY()) top = y;
             if (block.getFluidState().isEmpty()) { floor = y; break; }
@@ -160,11 +168,11 @@ public final class OverworldTerrainSamplerTest {
         check(area.heights()[index] == top && area.floors()[index] == floor,
                 "Base column parity at " + x + "," + z + " expected=" + top + "/" + floor
                         + " actual=" + area.heights()[index] + "/" + area.floors()[index]);
-        int baseHeight = reference.generator.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG,
+        int baseHeight = reference.generator.getFirstFreeHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG,
                 reference.height, reference.state);
         check(area.heights()[index] == baseHeight - 1, "Base-height first-air conversion at " + x + "," + z);
         // OCEAN_FLOOR_WG needs datapack block tags; this offline bootstrap checks solid column blocks directly.
-        if (!column.getBlock(top).getFluidState().isEmpty()) {
+        if (!block(column, top).getFluidState().isEmpty()) {
             var resolver = biomes.createResolver(reference.state.createClimateSampler(SamplerContext.EMPTY_UNCACHED));
             int waterColor = resolver.getNoiseBiome(x >> 2, top >> 2, z >> 2).value().getWaterColor() & 0xffffff;
             check(area.colors()[index] == BiomeSurfacePalette.water(waterColor),
@@ -172,7 +180,7 @@ public final class OverworldTerrainSamplerTest {
         }
         check(floor <= top, "Ground cannot exceed visible surface");
         for (int y = reference.height.getMaxY() - 63; y <= reference.height.getMaxY(); ++y) {
-            check(column.getBlock(y).isAir(), "Only air above the top slide at " + x + "," + y + "," + z);
+            check(block(column, y).isAir(), "Only air above the top slide at " + x + "," + y + "," + z);
         }
         ++parityColumns;
     }
@@ -359,7 +367,7 @@ public final class OverworldTerrainSamplerTest {
     }
 
     private static void benchmark() throws Exception {
-        System.out.printf("Sampler benchmark: MC=26.3 seed=%d largeBiomes=false size=258x258"
+        System.out.printf("Sampler benchmark: MC=26.4 seed=%d largeBiomes=false size=258x258"
                         + " Java=%s arch=%s cache=%d tiles contexts=2%n",
                 SEED, System.getProperty("java.version"), System.getProperty("os.arch"), constant("MAX_CACHED_TILES"));
         // Spawn coast and ocean, then the frozen peaks found by the parity check.

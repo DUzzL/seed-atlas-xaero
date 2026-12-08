@@ -12,7 +12,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import org.seedatlas.xaero.command.SeedAtlasCommands;
 import org.seedatlas.xaero.config.SeedAtlasClientState;
 import org.seedatlas.xaero.nativeapi.GameVersion;
@@ -51,8 +50,10 @@ public final class WorldGenerationScreen extends SeedAtlasScreen {
 	}
 
 	@Override
-	public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	public void extractRenderState(final GuiGraphicsExtractor graphics) {
+		final int mouseX = graphics.mouseX();
+		final int mouseY = graphics.mouseY();
+		super.extractRenderState(graphics);
 		graphics.centeredText(this.font, this.title, this.width / 2, 14, -1);
 		Component heading = SeedAtlasClientState.currentContextKey().isEmpty()
 			? Component.translatable("screen.seedatlas_xaero.game_version.no_context")
@@ -95,7 +96,7 @@ public final class WorldGenerationScreen extends SeedAtlasScreen {
 			// Show the selection without scrolling for it.
 			int selected = this.rows.indexOf(SeedAtlasClientState.gameVersionAutomatic() ? null
 				: SeedAtlasClientState.activeGameVersion());
-			this.scroll = Mth.clamp((selected - 2) * (double) ROW_HEIGHT, 0.0D, maxScroll());
+			this.scroll = Math.clamp((selected - 2) * (double) ROW_HEIGHT, 0.0D, maxScroll());
 		}
 
 		private int maxScroll() {
@@ -112,7 +113,9 @@ public final class WorldGenerationScreen extends SeedAtlasScreen {
 		}
 
 		@Override
-		protected void extractWidgetRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float partialTick) {
+		protected void extractWidgetRenderState(final GuiGraphicsExtractor graphics) {
+			final int mouseX = graphics.mouseX();
+			final int mouseY = graphics.mouseY();
 			var font = WorldGenerationScreen.this.font;
 			graphics.fill(this.getX(), this.getY(), this.getRight(), this.getBottom(), 0xD0121212);
 			graphics.outline(this.getX(), this.getY(), this.getWidth(), this.getHeight(), 0xFF5A5A5A);
@@ -164,7 +167,7 @@ public final class WorldGenerationScreen extends SeedAtlasScreen {
 			if (!this.isMouseOver(mouseX, mouseY)) {
 				return false;
 			}
-			this.scroll = Mth.clamp(this.scroll - scrollY * ROW_HEIGHT * 2, 0.0D, maxScroll());
+			this.scroll = Math.clamp(this.scroll - scrollY * ROW_HEIGHT * 2, 0.0D, maxScroll());
 			return true;
 		}
 

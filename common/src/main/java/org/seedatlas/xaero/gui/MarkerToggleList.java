@@ -14,13 +14,12 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.Mth;
 import org.seedatlas.xaero.config.MarkerType;
 import org.seedatlas.xaero.config.SeedAtlasClientState;
 import org.seedatlas.xaero.integration.icon.CompletedBadge;
@@ -94,12 +93,9 @@ final class MarkerToggleList extends AbstractWidget {
 	}
 
 	@Override
-	protected void extractWidgetRenderState(
-		final GuiGraphicsExtractor graphics,
-		final int mouseX,
-		final int mouseY,
-		final float partialTick
-	) {
+	protected void extractWidgetRenderState(final GuiGraphicsExtractor graphics) {
+		final int mouseX = graphics.mouseX();
+		final int mouseY = graphics.mouseY();
 		clampScroll();
 
 		graphics.fill(this.getX(), this.getY(), this.getRight(), this.getBottom(), 0xD0121212);
@@ -122,7 +118,7 @@ final class MarkerToggleList extends AbstractWidget {
 					&& mouseX < contentRight
 					&& mouseY >= Math.max(y, contentTop)
 					&& mouseY < Math.min(rowBottom, contentBottom);
-				row.render(graphics, contentLeft, y, contentRight - contentLeft, index, hovered, mouseX, mouseY, partialTick);
+				row.render(graphics, contentLeft, y, contentRight - contentLeft, index, hovered, mouseX, mouseY);
 			}
 			y += ROW_HEIGHT + ROW_GAP;
 		}
@@ -136,7 +132,7 @@ final class MarkerToggleList extends AbstractWidget {
 		if (!this.visible || !this.isMouseOver(mouseX, mouseY)) {
 			return false;
 		}
-		this.scrollAmount = Mth.clamp(this.scrollAmount - scrollY * ROW_HEIGHT, 0.0D, maxScroll());
+		this.scrollAmount = Math.clamp(this.scrollAmount - scrollY * ROW_HEIGHT, 0.0D, maxScroll());
 		return true;
 	}
 
@@ -242,7 +238,7 @@ final class MarkerToggleList extends AbstractWidget {
 		int thumbHeight = Math.max(16, (int) Math.round((double) trackHeight * trackHeight / (trackHeight + max)));
 		int thumbTravel = Math.max(1, trackHeight - thumbHeight);
 		double relative = (mouseY - trackTop - thumbHeight / 2.0D) / thumbTravel;
-		this.scrollAmount = Mth.clamp(relative * max, 0.0D, max);
+		this.scrollAmount = Math.clamp(relative * max, 0.0D, max);
 	}
 
 	private boolean isOverScrollbar(final double mouseX, final double mouseY) {
@@ -269,7 +265,7 @@ final class MarkerToggleList extends AbstractWidget {
 	}
 
 	private void clampScroll() {
-		this.scrollAmount = Mth.clamp(this.scrollAmount, 0.0D, maxScroll());
+		this.scrollAmount = Math.clamp(this.scrollAmount, 0.0D, maxScroll());
 	}
 
 	private final class Row {
@@ -298,8 +294,7 @@ final class MarkerToggleList extends AbstractWidget {
 			final int index,
 			final boolean hovered,
 			final int mouseX,
-			final int mouseY,
-			final float partialTick
+			final int mouseY
 		) {
 			int right = x + width;
 			int bottom = y + ROW_HEIGHT;
@@ -316,7 +311,7 @@ final class MarkerToggleList extends AbstractWidget {
 			int iconX = x + 6 + (ICON_SIZE - layout.displayWidth()) / 2;
 			int iconY = y + (ROW_HEIGHT - layout.displayHeight()) / 2;
 			graphics.blit(
-				RenderPipelines.GUI_TEXTURED,
+				GuiPipeline.TEXTURED,
 				structureIcon.texture(),
 				iconX,
 				iconY,
@@ -335,7 +330,7 @@ final class MarkerToggleList extends AbstractWidget {
 			this.toggle.active = MarkerToggleList.this.actionsEnabled.getAsBoolean();
 			// Minecraft 26.2: setRectangle(width, height, x, y)
 			this.toggle.setRectangle(TOGGLE_WIDTH, TOGGLE_HEIGHT, toggleX, toggleY);
-			this.toggle.extractRenderState(graphics, mouseX, mouseY, partialTick);
+			this.toggle.extractRenderState(graphics);
 
 			int nameRight = toggleX;
 			if (MarkerToggleList.this.resetCompleted != null) {
@@ -343,14 +338,14 @@ final class MarkerToggleList extends AbstractWidget {
 				int resetX = toggleX - RESET_WIDTH - 4;
 				this.reset.active = completed > 0;
 				this.reset.setRectangle(RESET_WIDTH, TOGGLE_HEIGHT, resetX, toggleY);
-				this.reset.extractRenderState(graphics, mouseX, mouseY, partialTick);
+				this.reset.extractRenderState(graphics);
 				// The completed badge and how many of this type are completed.
 				var font = MarkerToggleList.this.minecraft.font;
 				String count = Integer.toString(completed);
 				int contentWidth = CompletedBadge.SOURCE_SIZE + 3 + font.width(count);
 				int badgeX = resetX + (RESET_WIDTH - contentWidth) / 2;
 				int badgeY = toggleY + (TOGGLE_HEIGHT - CompletedBadge.SOURCE_SIZE) / 2;
-				graphics.blit(RenderPipelines.GUI_TEXTURED, CompletedBadge.TEXTURE, badgeX, badgeY, 0.0F, 0.0F,
+				graphics.blit(GuiPipeline.TEXTURED, CompletedBadge.TEXTURE, badgeX, badgeY, 0.0F, 0.0F,
 					CompletedBadge.SOURCE_SIZE, CompletedBadge.SOURCE_SIZE, CompletedBadge.SOURCE_SIZE, CompletedBadge.SOURCE_SIZE);
 				graphics.text(font, count, badgeX + CompletedBadge.SOURCE_SIZE + 3,
 					toggleY + (TOGGLE_HEIGHT - font.lineHeight) / 2 + 1, completed > 0 ? 0xFFFFFFFF : 0xFFA0A0A0);

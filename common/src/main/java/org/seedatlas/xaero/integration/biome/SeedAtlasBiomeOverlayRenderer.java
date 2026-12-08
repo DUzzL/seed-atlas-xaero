@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.ARGB;
@@ -439,7 +439,7 @@ public final class SeedAtlasBiomeOverlayRenderer extends ElementRenderer<
             float u1 = slice.u1 / textureSize;
             float v0 = slice.v0 / textureSize;
             float v1 = slice.v1 / textureSize;
-            BufferBuilder buffer = renderer.begin(slice.source.texture.getTextureView());
+            BufferBuilder buffer = renderer.begin(slice.source.texture.textureView());
             // Terrain is at Z=0; the focus pass must cover explored terrain as well.
             buffer.addVertex(matrix, left, bottom, depth)
                 .setColor(1.0F, 1.0F, 1.0F, alpha).setUv(u0, v1);
@@ -762,7 +762,7 @@ public final class SeedAtlasBiomeOverlayRenderer extends ElementRenderer<
             if (cpu.generation != this.generation.get() || !acceptUpload(old != null, old != null && old.complete, cpu.complete)) {
                 continue;
             }
-            DynamicTexture texture = null;
+            TextureResources texture = null;
             NativeImage image = null;
             try {
                 int size = cpu.key.textureSize;
@@ -775,9 +775,8 @@ public final class SeedAtlasBiomeOverlayRenderer extends ElementRenderer<
                 pixels.put(0, cpu.abgr, 0, cpu.abgr.length);
                 String textureLabel = "Seed Atlas biome tile "
                     + cpu.key.originBlockX + "," + cpu.key.originBlockZ;
-                texture = new DynamicTexture(() -> textureLabel, image);
-                // DynamicTexture uploaded synchronously in its constructor.
-                // Its retained NativeImage is no longer needed for rendering.
+                texture = TextureResources.from2dImage(() -> textureLabel, image);
+                // The texture is uploaded synchronously; the image is no longer needed.
                 image.close();
                 image = null;
                 this.textureCache.put(cpu.key, new GpuTile(cpu.key, texture, cpu.biomeIds, cpu.complete));
@@ -1572,11 +1571,11 @@ public final class SeedAtlasBiomeOverlayRenderer extends ElementRenderer<
 
     private static final class GpuTile implements AutoCloseable {
         private final TileKey key;
-        private final DynamicTexture texture;
+        private final TextureResources texture;
         private final short[] biomeIds;
         private final boolean complete;
 
-        private GpuTile(TileKey key, DynamicTexture texture, short[] biomeIds, boolean complete) {
+        private GpuTile(TileKey key, TextureResources texture, short[] biomeIds, boolean complete) {
             this.key = key;
             this.texture = texture;
             this.biomeIds = biomeIds;

@@ -5,7 +5,8 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -135,8 +136,13 @@ public final class StructureIcons {
                 @Override
                 protected void apply(Prepared prepared, ResourceManager resources, ProfilerFiller profiler) {
                     var textures = Minecraft.getInstance().getTextureManager();
-                    prepared.composed().forEach((id, image) ->
-                        textures.register(id, new DynamicTexture(() -> "Seed Atlas icon " + id, image)));
+                    prepared.composed().forEach((id, image) -> {
+                        // The upload is synchronous; the image is not needed afterwards.
+                        try (image) {
+                            textures.registerProvider(id, new ExternalTextureProvider(
+                                TextureResources.from2dImage(() -> "Seed Atlas icon " + id, image)));
+                        }
+                    });
                     icons = prepared.icons();
                 }
             };

@@ -8,7 +8,7 @@ import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.AddressMode;
 import com.mojang.renderpearl.api.textures.FilterMode;
@@ -66,7 +66,7 @@ public final class ExploredTerrainRenderTypes {
                 .withDepthStencilState(DepthStencilState.DEFAULT)
                 .build();
             map = XaeroRenderType.createRenderType("seedatlas_explored_map",
-                RenderSetup.builder(pipeline).withTexture("Sampler0", WorldMap.guiTextures, NEAREST));
+                RenderSetup.builder(stage -> pipeline).withTexture("Sampler0", WorldMap.guiTextures, NEAREST));
         }
         return map;
     }
@@ -87,7 +87,7 @@ public final class ExploredTerrainRenderTypes {
                 .withCull(false)
                 .build();
             branch = XaeroRenderType.createRenderType("seedatlas_explored_map_branch",
-                RenderSetup.builder(pipeline).withTexture("Sampler0", WorldMap.guiTextures, NEAREST));
+                RenderSetup.builder(stage -> pipeline).withTexture("Sampler0", WorldMap.guiTextures, NEAREST));
         }
         return branch;
     }

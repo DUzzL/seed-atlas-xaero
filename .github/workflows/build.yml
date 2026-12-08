@@ -56,9 +56,6 @@ jobs:
 
   build:
     needs: native
-    strategy:
-      matrix:
-        loader: [fabric, forge, neoforge]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -72,18 +69,10 @@ jobs:
           pattern: natives-*
           merge-multiple: true
           path: common/src/main/resources/natives/
-      - name: Build and test loader
+      - name: Build and test
         shell: bash
-        run: |
-          if [ "${{ matrix.loader }}" = "fabric" ]; then
-            bash ./gradlew build
-          else
-            cd "${{ matrix.loader }}"
-            bash ./gradlew build
-          fi
+        run: bash ./gradlew build
       - uses: actions/upload-artifact@v7
         with:
-          name: seedatlas-xaero-26.3-${{ matrix.loader }}
-          path: |
-            build/libs/
-            ${{ matrix.loader }}/build/libs/
+          name: seedatlas-xaero-26.4-fabric
+          path: build/libs/

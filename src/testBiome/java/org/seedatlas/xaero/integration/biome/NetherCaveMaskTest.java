@@ -18,7 +18,7 @@ import net.minecraft.world.level.levelgen.carver.WorldCarver;
 import org.seedatlas.xaero.nativeapi.SeedAtlasNative;
 import org.seedatlas.xaero.nativeapi.WorldType;
 
-/** Offline 26.3 carver and native-floor checks; no world, chunk or client startup. */
+/** Offline 26.4 carver and native-floor checks; no world, chunk or client startup. */
 public final class NetherCaveMaskTest {
     private static final long SEED = 2842062689604764280L;
 
@@ -26,14 +26,14 @@ public final class NetherCaveMaskTest {
         invalidAreas(); // Invalid inputs must fail even before Minecraft registries exist.
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        check(SharedConstants.getCurrentVersion().name().equals("26.3"), "Requires Minecraft 26.3");
+        check(SharedConstants.getCurrentVersion().name().equals("26.4"), "Requires Minecraft 26.4");
         identicalVanillaCarvers();
         knownColumnAndNativeFloor();
         samplingAndHaloConsistency();
         seedAndResultIsolation();
         concurrentReads();
         boundedCache();
-        System.out.println("Nether cave masks: 7 test groups passed (vanilla 26.3 + native integration)");
+        System.out.println("Nether cave masks: 7 test groups passed (vanilla 26.4 + native integration)");
         if (Arrays.asList(args).contains("--benchmark")) benchmark();
     }
 

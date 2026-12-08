@@ -19,10 +19,8 @@ import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Aquifer;
-import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.levelgen.blending.Blender;
 import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 
@@ -175,7 +173,7 @@ public final class OverworldTerrainSampler {
         private Context(WorldKey key) {
             settings = Vanilla.LOOKUP.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(
                     key.largeBiomes ? NoiseGeneratorSettings.LARGE_BIOMES : NoiseGeneratorSettings.OVERWORLD).value();
-            state = RandomState.create(Vanilla.LOOKUP.lookupOrThrow(Registries.NOISE), key.seed, settings);
+            state = RandomState.createForTesting(Vanilla.LOOKUP.lookupOrThrow(Registries.NOISE), key.seed, settings);
             var water = new Aquifer.FluidStatus(settings.seaLevel(), settings.defaultFluid());
             var lava = new Aquifer.FluidStatus(-54, Blocks.LAVA.defaultBlockState());
             // Same built-in Overworld global picker as NoiseBasedChunkGenerator (without debug fluid disabling).
@@ -197,8 +195,16 @@ public final class OverworldTerrainSampler {
             Arrays.fill(tops, minY - 1);
             Arrays.fill(floors, minY - 1);
             int remaining = columns;
-            try (var noise = new NoiseChunk(state, null, settings, fluids, Blender.empty(), volume)) {
-                var finalDensity = noise.cachingSamplers().get(settings.noiseRouter().finalDensity());
+            // What NoiseChunk sets up, without its sampling of the whole volume up front: the slabs below stop at the floor.
+            var bufferPool = state.acquireDensityBufferPool();
+            var samplerContext = SamplerContext.builder().useBufferArena(bufferPool).enableCaches().build();
+            var samplers = state.samplersWithContext(samplerContext);
+            try {
+                var aquiferConfig = settings.aquifers().orElse(null);
+                Aquifer aquifer = aquiferConfig == null ? Aquifer.createDisabled(fluids)
+                        : aquiferConfig.create(samplers, state.getOrCreateRandomFactory(Identifier.withDefaultNamespace("aquifer")),
+                                volume, fluids);
+                var finalDensity = samplers.get(settings.noiseRouter().finalDensity());
                 int slabBottom;
                 for (int slabTop = minY + noiseSettings.height() - TOP_SLIDE_END_DEPTH; slabTop > minY && remaining > 0;
                      slabTop = slabBottom) {
@@ -224,9 +230,10 @@ public final class OverworldTerrainSampler {
                                 int blockX = volume.blockX(x);
                                 for (int y = slab.sizeY() - 1; y >= 0; --y) {
                                     int blockY = slab.blockY(y);
-                                    var block = noise.aquifer().computeSubstance(blockX, blockY, blockZ,
+                                    var block = aquifer.computeSubstance(blockX, blockY, blockZ,
                                             density.get(slab.indexUnchecked(x - minX, y, z - minZ)));
-                                    if (block == null) block = settings.defaultBlock();
+                                    // Solid; its kind does not matter here, only that it is neither air nor fluid.
+                                    if (block == null) block = Blocks.STONE.defaultBlockState();
                                     if (block.isAir()) continue;
                                     if (tops[index] < minY) {
                                         tops[index] = blockY;
@@ -243,6 +250,9 @@ public final class OverworldTerrainSampler {
                         }
                     }
                 }
+            } finally {
+                samplerContext.clearCaches();
+                state.releaseDensityBufferPool(bufferPool);
             }
             var result = new SurfaceGrid(new float[columns], new float[columns], new int[columns]);
             var resolver = Vanilla.BIOMES.createResolver(state.createClimateSampler(SamplerContext.EMPTY_UNCACHED));

@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        loader: [fabric, forge, neoforge]
+        loader: [fabric]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -39,12 +39,7 @@ jobs:
       - name: Check Seed Atlas against it
         shell: bash
         run: |
-          if [ "${{ matrix.loader }}" = "fabric" ]; then
-            bash ./gradlew xaeroCompatibilityTest -PxaeroCompatJar="$RUNNER_TEMP/xaero.jar"
-          else
-            cd "${{ matrix.loader }}"
-            bash ./gradlew xaeroCompatibilityTest -PxaeroCompatJar="$RUNNER_TEMP/xaero.jar"
-          fi
+          bash ./gradlew xaeroCompatibilityTest -PxaeroCompatJar="$RUNNER_TEMP/xaero.jar"
       - name: Open an issue for an incompatible release
         if: failure() && steps.xaero.outputs.latest != ''
         shell: bash

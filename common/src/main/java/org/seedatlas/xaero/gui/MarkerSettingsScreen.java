@@ -63,8 +63,10 @@ public final class MarkerSettingsScreen extends SeedAtlasScreen {
 	}
 
 	@Override
-	public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	public void extractRenderState(final GuiGraphicsExtractor graphics) {
+		final int mouseX = graphics.mouseX();
+		final int mouseY = graphics.mouseY();
+		super.extractRenderState(graphics);
 		graphics.centeredText(this.font, this.title, this.width / 2, 8, 0xFFFFFFFF);
 		Component status = Component.translatable(
 			SeedAtlasClientState.config().structuresEnabled()

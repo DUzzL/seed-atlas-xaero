@@ -175,7 +175,7 @@ public final class XaeroCompatibility {
                 method(map, name, "()V");
             }
             MethodNode render = method(map, "extractRenderState",
-                "(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V");
+                "(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V");
             if (render != null) {
                 renderInjections(render);
                 require(invokes(render, PROVIDER, "getRenderer", GET_RENDERER),

@@ -25,7 +25,7 @@ public final class BiomeAreaFfmTest {
         boolean abi6 = SeedAtlasNative.engineVersion().contains("ABI 6");
         assert abi6 || (SeedAtlasNative.engineVersion().matches(".*ABI [45].*")
             && !"1".equals(System.getenv("SAX_REQUIRE_HEIGHTS")));
-        assert SeedAtlasNative.engineVersion().contains("26.3") : SeedAtlasNative.engineVersion();
+        assert SeedAtlasNative.engineVersion().contains("26.4") : SeedAtlasNative.engineVersion();
         gameVersions();
         boolean heights;
         try (SeedAtlasNative camp = SeedAtlasNative.open(14L, WorldType.NORMAL)) {

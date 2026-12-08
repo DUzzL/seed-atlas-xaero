@@ -13,7 +13,7 @@ import net.minecraft.world.level.chunk.CarverOutput;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
+import net.minecraft.world.level.levelgen.VerticalAnchor;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.levelgen.carver.WorldCarver;
 
@@ -104,7 +104,7 @@ public final class NetherCaveMask {
         // All five built-in Nether biomes share these carvers; no live biome source is needed.
         private static final Iterable<Holder<WorldCarver>> CARVERS = LOOKUP.lookupOrThrow(Registries.BIOME)
                 .getOrThrow(Biomes.NETHER_WASTES).value().getGenerationSettings().getCarvers();
-        private static final WorldGenerationContext CONTEXT = new WorldGenerationContext(
+        private static final VerticalAnchor.Context CONTEXT = VerticalAnchor.Context.from(
                 new NoiseBasedChunkGenerator(new FixedBiomeSource(LOOKUP.lookupOrThrow(Registries.BIOME)
                         .getOrThrow(Biomes.NETHER_WASTES)),
                         LOOKUP.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.NETHER)),

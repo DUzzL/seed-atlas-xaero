@@ -8,7 +8,20 @@ biomes and structure markers in the fullscreen Xaero's World Map.
 ## Requirements
 
 - Fabric API
-- Xaero's World Map (specific version depending on release)
+- Xaero's World Map 1.47.3 or newer (specific version depending on release)
+
+## Supported versions
+
+| Minecraft | Fabric | Forge | NeoForge |
+|---|---|---|---|
+| 26.4 | yes (this branch) | - | - |
+| 26.3 | yes | yes | yes |
+| 26.2 | yes | yes | yes |
+| 26.1.2 | yes | yes | yes |
+
+Every version has its own branch (`mc26.1.2`, `mc26.2`, `mc26.3`); `main` is the newest Minecraft
+version. Forge has no 26.4 release, NeoForge only a beta, and Xaero's World Map 26.4 exists for
+Fabric/Quilt only, so Forge and NeoForge stay on 26.3 (branch `mc26.3`).
 
 
 

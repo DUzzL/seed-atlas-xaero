@@ -18,7 +18,6 @@ import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.Mth;
 import org.seedatlas.xaero.nativeapi.BiomeSample;
 import org.seedatlas.xaero.config.SeedAtlasClientState;
 import org.seedatlas.xaero.integration.SeedAtlasXaeroIntegration;
@@ -71,12 +70,9 @@ final class BiomeToggleList extends AbstractWidget {
 	}
 
 	@Override
-	protected void extractWidgetRenderState(
-		final GuiGraphicsExtractor graphics,
-		final int mouseX,
-		final int mouseY,
-		final float partialTick
-	) {
+	protected void extractWidgetRenderState(final GuiGraphicsExtractor graphics) {
+		final int mouseX = graphics.mouseX();
+		final int mouseY = graphics.mouseY();
 		clampScroll();
 
 		graphics.fill(this.getX(), this.getY(), this.getRight(), this.getBottom(), 0xD0121212);
@@ -99,7 +95,7 @@ final class BiomeToggleList extends AbstractWidget {
 					&& mouseX < contentRight
 					&& mouseY >= Math.max(y, contentTop)
 					&& mouseY < Math.min(rowBottom, contentBottom);
-				row.render(graphics, contentLeft, y, contentRight - contentLeft, index, hovered, mouseX, mouseY, partialTick);
+				row.render(graphics, contentLeft, y, contentRight - contentLeft, index, hovered, mouseX, mouseY);
 			}
 			y += ROW_HEIGHT + ROW_GAP;
 		}
@@ -113,7 +109,7 @@ final class BiomeToggleList extends AbstractWidget {
 		if (!this.visible || !this.isMouseOver(mouseX, mouseY)) {
 			return false;
 		}
-		this.scrollAmount = Mth.clamp(this.scrollAmount - scrollY * ROW_HEIGHT, 0.0D, maxScroll());
+		this.scrollAmount = Math.clamp(this.scrollAmount - scrollY * ROW_HEIGHT, 0.0D, maxScroll());
 		return true;
 	}
 
@@ -211,7 +207,7 @@ final class BiomeToggleList extends AbstractWidget {
 		int thumbHeight = Math.max(16, (int) Math.round((double) trackHeight * trackHeight / (trackHeight + max)));
 		int thumbTravel = Math.max(1, trackHeight - thumbHeight);
 		double relative = (mouseY - trackTop - thumbHeight / 2.0D) / thumbTravel;
-		this.scrollAmount = Mth.clamp(relative * max, 0.0D, max);
+		this.scrollAmount = Math.clamp(relative * max, 0.0D, max);
 	}
 
 	private boolean isOverScrollbar(final double mouseX, final double mouseY) {
@@ -238,7 +234,7 @@ final class BiomeToggleList extends AbstractWidget {
 	}
 
 	private void clampScroll() {
-		this.scrollAmount = Mth.clamp(this.scrollAmount, 0.0D, maxScroll());
+		this.scrollAmount = Math.clamp(this.scrollAmount, 0.0D, maxScroll());
 	}
 
 	private final class Row {
@@ -265,8 +261,7 @@ final class BiomeToggleList extends AbstractWidget {
 			final int index,
 			final boolean hovered,
 			final int mouseX,
-			final int mouseY,
-			final float partialTick
+			final int mouseY
 		) {
 			int right = x + width;
 			int bottom = y + ROW_HEIGHT;
@@ -288,7 +283,7 @@ final class BiomeToggleList extends AbstractWidget {
 			this.toggle.active = BiomeToggleList.this.actionsEnabled.getAsBoolean();
 			// Minecraft 26.2: setRectangle(width, height, x, y)
 			this.toggle.setRectangle(TOGGLE_WIDTH, TOGGLE_HEIGHT, toggleX, toggleY);
-			this.toggle.extractRenderState(graphics, mouseX, mouseY, partialTick);
+			this.toggle.extractRenderState(graphics);
 
 			int nameX = x + 6 + ICON_SIZE + 8;
 			int available = Math.max(0, toggleX - 8 - nameX);
