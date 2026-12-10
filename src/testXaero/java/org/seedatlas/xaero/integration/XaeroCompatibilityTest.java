@@ -50,6 +50,16 @@ public final class XaeroCompatibilityTest {
             .forEach(local -> { if (local.name.equals("minScale")) local.name = "minimumScale"; }), "minScale");
         breaks(installed, "xaero/map/gui/GuiMap", node -> removeRendererCalls(method(node, "extractRenderState")),
             "explored terrain's render type");
+        breaks(installed, "xaero/map/graphics/renderer/multitexture/MultiTextureRenderTypeRendererProvider",
+            node -> node.methods.removeIf(m -> m.name.equals("draw")), "draw");
+        breaks(installed, "xaero/map/gui/GuiMap", node -> method(node, "applyZoomLimits").instructions.forEach(
+            instruction -> {
+                if (instruction instanceof org.objectweb.asm.tree.FieldInsnNode field && field.name.equals("UNLIMITED_ZOOM_OUT")) {
+                    field.name = "UNLIMITED_ZOOM_IN";
+                }
+            }), "unlimited zoom out");
+        breaks(installed, "xaero/lib/client/config/ClientConfigManager",
+            node -> node.methods.removeIf(m -> m.name.equals("getEffective")), "getEffective");
         breaks(installed, "xaero/map/region/texture/BranchTextureRenderer",
             node -> removeRendererCalls(method(node, "render")), "branch render type");
         breaks(installed, "xaero/map/region/BranchLeveledRegion",

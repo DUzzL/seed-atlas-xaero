@@ -46,12 +46,18 @@ public final class XaeroCompatibility {
         "org/seedatlas/xaero/mixin/BranchTextureRendererMixin",
         "org/seedatlas/xaero/mixin/BranchRegionTextureMixin",
         "org/seedatlas/xaero/mixin/BranchLeveledRegionMixin",
-        "org/seedatlas/xaero/mixin/WorldMapClientOnlyMixin");
+        "org/seedatlas/xaero/mixin/WorldMapClientOnlyMixin",
+        // NeoForge, where no mixin may touch GuiMap (see GuiMapHooks).
+        "org/seedatlas/xaero/mixin/MapProcessorMixin",
+        "org/seedatlas/xaero/mixin/RendererProviderMixin",
+        "org/seedatlas/xaero/mixin/ClientConfigManagerMixin");
     /** Catches LinkageError itself and only loses waypoint shortcuts, so it never disables Seed Atlas. */
     private static final Set<String> OPTIONAL = Set.of(
         "org/seedatlas/xaero/integration/marker/SeedAtlasWaypointBridge");
     private static final String PROVIDER = "xaero/map/graphics/renderer/multitexture/MultiTextureRenderTypeRendererProvider";
     private static final String RENDERER = "xaero/map/graphics/renderer/multitexture/MultiTextureRenderTypeRenderer";
+    private static final String CONFIG_MANAGER = "xaero/lib/client/config/ClientConfigManager";
+    private static final String GET_EFFECTIVE = "(Lxaero/lib/common/config/option/ConfigOption;)Ljava/lang/Object;";
     private static final String GET_RENDERER = "(Lnet/minecraft/client/renderer/rendertype/RenderType;)L" + RENDERER + ";";
 
     private static volatile Report current;
@@ -206,6 +212,42 @@ public final class XaeroCompatibility {
         if (branchRegion != null) method(branchRegion, "findCacheFile", "(Lxaero/map/file/MapSaveLoad;)Ljava/io/File;");
         ClassNode clientOnly = xaeroClass("xaero/map/WorldMapClientOnly");
         if (clientOnly != null) method(clientOnly, "loadLaterClientRender", "()V");
+        guiMapHookTargets(map);
+    }
+
+    /** GuiMapHooks: the calls GuiMap makes that stand in for injecting into GuiMap itself. */
+    private void guiMapHookTargets(ClassNode map) {
+        ClassNode processor = xaeroClass("xaero/map/MapProcessor");
+        if (processor != null) method(processor, "getMultiTextureRenderTypeRenderers", "()L" + PROVIDER + ";");
+        ClassNode provider = xaeroClass(PROVIDER);
+        if (provider != null) {
+            method(provider, "getRenderer", GET_RENDERER);
+            method(provider, "draw", "(L" + RENDERER + ";)V");
+        }
+        ClassNode configs = xaeroClass(CONFIG_MANAGER);
+        if (configs != null) method(configs, "getEffective", GET_EFFECTIVE);
+        if (map == null) return;
+        MethodNode zoom = map.methods.stream().filter(m -> m.name.equals("applyZoomLimits") && m.desc.equals("()V"))
+            .findFirst().orElse(null);
+        if (zoom != null) {
+            require(invokes(zoom, CONFIG_MANAGER, "getEffective", GET_EFFECTIVE) && reads(zoom,
+                    "xaero/map/common/config/option/WorldMapProfiledConfigOptions", "UNLIMITED_ZOOM_OUT"),
+                "GuiMap.applyZoomLimits no longer asks for the unlimited zoom out option");
+        }
+        // Only GuiMap's own calls are hooked, so a second caller of the option in GuiMap would also zoom out.
+        long zoomReads = map.methods.stream().filter(m -> reads(m,
+            "xaero/map/common/config/option/WorldMapProfiledConfigOptions", "UNLIMITED_ZOOM_OUT")).count();
+        require(zoomReads == 1, "GuiMap reads the unlimited zoom out option in " + zoomReads + " methods, expected 1");
+    }
+
+    private static boolean reads(MethodNode method, String owner, String name) {
+        for (AbstractInsnNode instruction : method.instructions) {
+            if (instruction instanceof FieldInsnNode field && field.getOpcode() == Opcodes.GETSTATIC
+                && field.owner.equals(owner) && field.name.equals(name)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Both GuiMapMixin injections into extractRenderState, including the locals they capture. */

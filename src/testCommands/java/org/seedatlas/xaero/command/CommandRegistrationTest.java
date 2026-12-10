@@ -8,7 +8,35 @@ import net.minecraft.network.chat.Component;
 
 /** Exercises shared command registration with a source type supplied by a loader. */
 public final class CommandRegistrationTest {
+    /** NeoForge 26.4 converts client commands exactly like this when the player joins a world. */
+    private static void vanillaTree() throws Exception {
+        // Public on NeoForge (access transformer), protected in vanilla and on Fabric.
+        var convert = net.minecraft.commands.CommandBox.class
+            .getDeclaredMethod("convertNodePermissionCheck", java.util.function.Predicate.class);
+        convert.setAccessible(true);
+        CommandDispatcher<Boolean> dispatcher = new CommandDispatcher<>();
+        SeedAtlasCommands.register(dispatcher, Source::new, true);
+        var pending = new ArrayList<com.mojang.brigadier.tree.CommandNode<Boolean>>(dispatcher.getRoot().getChildren());
+        int nodes = 0;
+        while (!pending.isEmpty()) {
+            var node = pending.removeLast();
+            nodes++;
+            try {
+                convert.invoke(null, node.getRequirement());
+            } catch (java.lang.reflect.InvocationTargetException exception) {
+                throw new AssertionError("Vanilla rejects the requirement of " + node.getName(), exception.getCause());
+            }
+            if (node instanceof com.mojang.brigadier.tree.ArgumentCommandNode<Boolean, ?> argument
+                && argument.getCustomSuggestions() != null) {
+                net.minecraft.commands.suggestions.CustomSuggestion.unwrapOrThrow(argument.getCustomSuggestions());
+            }
+            pending.addAll(node.getChildren());
+        }
+        check(nodes > 10, "The vanilla command tree must contain the Seed Atlas commands");
+    }
+
     public static void main(String[] args) throws Exception {
+        vanillaTree();
         CommandDispatcher<Boolean> dispatcher = new CommandDispatcher<>();
         SeedAtlasCommands.register(dispatcher, Source::new);
         for (String command : new String[]{"seedatlas", "seedatlas status", "seedatlas clear", "seedatlas settings"}) {

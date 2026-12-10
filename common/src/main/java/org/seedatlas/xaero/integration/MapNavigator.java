@@ -5,7 +5,7 @@ import org.seedatlas.xaero.integration.marker.SeedAtlasWaypointBridge;
 import xaero.map.WorldMapSession;
 import xaero.map.gui.GuiMap;
 
-/** Opens Xaero's full map; GuiMapMixin then centres it on the pending target and adds the waypoint. */
+/** Opens Xaero's full map; GuiMapMixin (GuiMapHooks on NeoForge) then centres it on the pending target and adds the waypoint. */
 public final class MapNavigator {
     /** Every jump leaves a waypoint: a temporary one, or a permanent one that starts shown or hidden. */
     public enum WaypointMode { TEMPORARY, ENABLED, DISABLED }

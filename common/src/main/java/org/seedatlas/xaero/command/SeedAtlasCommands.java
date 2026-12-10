@@ -2,10 +2,15 @@ package org.seedatlas.xaero.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import java.util.Locale;
+import net.minecraft.commands.suggestions.SuggestLiteralString;
 import net.minecraft.network.chat.Component;
 import org.seedatlas.xaero.SeedAtlasXaero;
 import org.seedatlas.xaero.config.SeedAtlasClientState;
@@ -23,40 +28,56 @@ public final class SeedAtlasCommands {
 	}
 
 	public static <S> void register(CommandDispatcher<S> dispatcher, Function<S, SeedAtlasCommandSource> source) {
+		register(dispatcher, source, false);
+	}
+
+	/**
+	 * @param vanillaTree NeoForge 26.4 merges client commands into vanilla's command tree, which only
+	 *                    accepts vanilla permission checks and suggestion types. The state-changing
+	 *                    subcommands then stay visible (every client command is typed by the player
+	 *                    there anyway) and suggestions use vanilla's literal list.
+	 */
+	public static <S> void register(CommandDispatcher<S> dispatcher, Function<S, SeedAtlasCommandSource> source,
+		boolean vanillaTree) {
+		Predicate<S> attended = vanillaTree ? null : value -> source.apply(value).attended();
+		List<String> versions = new ArrayList<>();
+		versions.add(AUTO_VERSION);
+		GameVersion.ALL.forEach(version -> versions.add(version.name()));
+		SuggestionProvider<S> versionSuggestions = vanillaTree
+			? new SuggestLiteralString(List.copyOf(versions)).toBrigadier()
+			: (context, builder) -> {
+				versions.forEach(builder::suggest);
+				return builder.buildFuture();
+			};
 		dispatcher.register(LiteralArgumentBuilder.<S>literal("seedatlas")
 			.executes(context -> status(source.apply(context.getSource())))
-			.then(LiteralArgumentBuilder.<S>literal("seed")
-				.requires(value -> source.apply(value).attended())
+			.then(gated(LiteralArgumentBuilder.<S>literal("seed"), attended)
 				.then(RequiredArgumentBuilder.<S, String>argument("seed", StringArgumentType.greedyString())
 					.executes(context -> setSeed(source.apply(context.getSource()), StringArgumentType.getString(context, "seed")))))
-			.then(LiteralArgumentBuilder.<S>literal("dimension-seed")
-				.requires(value -> source.apply(value).attended())
+			.then(gated(LiteralArgumentBuilder.<S>literal("dimension-seed"), attended)
 				.then(dimensionSeed("nether", Dimension.NETHER, source))
 				.then(dimensionSeed("end", Dimension.END, source)))
-			.then(LiteralArgumentBuilder.<S>literal("clear")
-				.requires(value -> source.apply(value).attended())
+			.then(gated(LiteralArgumentBuilder.<S>literal("clear"), attended)
 				.executes(context -> clearSeed(source.apply(context.getSource())))
 				.then(LiteralArgumentBuilder.<S>literal("nether")
 					.executes(context -> clearDimensionSeed(source.apply(context.getSource()), Dimension.NETHER)))
 				.then(LiteralArgumentBuilder.<S>literal("end")
 					.executes(context -> clearDimensionSeed(source.apply(context.getSource()), Dimension.END))))
-			.then(LiteralArgumentBuilder.<S>literal("version")
-				.requires(value -> source.apply(value).attended())
+			.then(gated(LiteralArgumentBuilder.<S>literal("version"), attended)
 				.executes(context -> showGameVersion(source.apply(context.getSource())))
 				.then(RequiredArgumentBuilder.<S, String>argument("version", StringArgumentType.word())
-					.suggests((context, builder) -> {
-						builder.suggest(AUTO_VERSION);
-						GameVersion.ALL.forEach(version -> builder.suggest(version.name()));
-						return builder.buildFuture();
-					})
+					.suggests(versionSuggestions)
 					.executes(context -> setGameVersion(source.apply(context.getSource()),
 						StringArgumentType.getString(context, "version")))))
 			.then(LiteralArgumentBuilder.<S>literal("status")
 				.executes(context -> status(source.apply(context.getSource()))))
-			.then(LiteralArgumentBuilder.<S>literal("settings")
-				.requires(value -> source.apply(value).attended())
+			.then(gated(LiteralArgumentBuilder.<S>literal("settings"), attended)
 				.executes(context -> openSettings(source.apply(context.getSource()))))
 		);
+	}
+
+	private static <S> LiteralArgumentBuilder<S> gated(LiteralArgumentBuilder<S> builder, Predicate<S> requirement) {
+		return requirement == null ? builder : builder.requires(requirement);
 	}
 
 	/**

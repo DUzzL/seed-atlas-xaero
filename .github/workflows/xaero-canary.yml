@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        loader: [fabric]
+        loader: [fabric, neoforge]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -29,7 +29,8 @@ jobs:
         shell: bash
         run: |
           mc=$(sed -n 's/^minecraft_version=//p' gradle.properties)
-          built=$(sed -n 's/^xaero_world_map_version=//p' gradle.properties)
+          built=$(sed -n "s/^xaero_world_map_version_${{ matrix.loader }}=//p" gradle.properties)
+          [ -n "$built" ] || built=$(sed -n 's/^xaero_world_map_version=//p' gradle.properties)
           base="https://chocolateminecraft.com/maven/xaero/map/xaeroworldmap-${{ matrix.loader }}-$mc"
           latest=$(curl -fsSL "$base/maven-metadata.xml" | grep -o '<version>[^<]*</version>' \
             | sed 's/<[^>]*>//g' | sort -V | tail -1)
@@ -39,7 +40,12 @@ jobs:
       - name: Check Seed Atlas against it
         shell: bash
         run: |
-          bash ./gradlew xaeroCompatibilityTest -PxaeroCompatJar="$RUNNER_TEMP/xaero.jar"
+          if [ "${{ matrix.loader }}" = "fabric" ]; then
+            bash ./gradlew xaeroCompatibilityTest -PxaeroCompatJar="$RUNNER_TEMP/xaero.jar"
+          else
+            cd "${{ matrix.loader }}"
+            bash ./gradlew xaeroCompatibilityTest -PxaeroCompatJar="$RUNNER_TEMP/xaero.jar"
+          fi
       - name: Open an issue for an incompatible release
         if: failure() && steps.xaero.outputs.latest != ''
         shell: bash
