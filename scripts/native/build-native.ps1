@@ -1,5 +1,6 @@
 [CmdletBinding()]
 param(
+    # android-aarch64 and linux-aarch64 are built by build-native.sh.
     [ValidateSet('windows-x86_64', 'linux-x86_64', 'macos-x86_64', 'macos-aarch64')]
     [string]$Platform,
     [ValidateSet('Release', 'RelWithDebInfo', 'Debug')]

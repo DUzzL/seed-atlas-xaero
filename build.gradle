@@ -10,6 +10,8 @@ group = project.maven_group
 // the shared default read by the standalone Forge and NeoForge builds.
 ext.xaero_world_map_version = providers.gradleProperty('xaero_world_map_version_fabric')
 	.orElse(providers.gradleProperty('xaero_world_map_version')).get()
+ext.xaero_minecraft_version = providers.gradleProperty('xaero_minecraft_version')
+	.orElse(providers.gradleProperty('minecraft_version')).get()
 
 repositories {
 	maven {
@@ -42,7 +44,7 @@ dependencies {
 
 	// Xaero's World Map is a required external mod. It is never bundled into
 	// the produced jar.
-	clientImplementation "xaero.map:xaeroworldmap-fabric-${project.minecraft_version}:${project.xaero_world_map_version}"
+	clientImplementation "xaero.map:xaeroworldmap-fabric-${project.xaero_minecraft_version}:${project.xaero_world_map_version}"
 }
 
 processResources {

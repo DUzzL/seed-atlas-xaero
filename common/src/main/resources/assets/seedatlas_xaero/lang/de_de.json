@@ -154,5 +154,7 @@
     "screen.seedatlas_xaero.reset_completed.type":  "%1$s erledigte vom Typ %2$s in %3$s werden wieder als nicht erledigt markiert.",
     "options.seedatlas_xaero.map_settings":  "Karteneinstellungen",
     "options.seedatlas_xaero.seed_atlas_settings":  "Seed-Atlas-Einstellungen",
-    "tooltip.seedatlas_xaero.map_settings":  "Einstellungen von Xaero's World Map"
+    "tooltip.seedatlas_xaero.map_settings":  "Einstellungen von Xaero's World Map",
+    "toast.seedatlas_xaero.server_seed.title":  "Seed Atlas",
+    "toast.seedatlas_xaero.server_seed.description":  "Nutze /seedatlas seed <Seed>, um den Server-Seed zu setzen."
 }

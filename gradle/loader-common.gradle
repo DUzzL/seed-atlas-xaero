@@ -5,6 +5,8 @@ atlasRoot.toPath().resolve('gradle.properties').withInputStream { atlasPropertie
 ['minecraft_version', 'mod_version', 'maven_group'].each {
     ext.set(it, atlasProperties.getProperty(it))
 }
+ext.xaero_minecraft_version = providers.gradleProperty('xaero_minecraft_version')
+    .getOrElse(atlasProperties.getProperty('xaero_minecraft_version', minecraft_version))
 // A loader's own Gradle properties (including -P) take precedence over the
 // repository defaults. Qualified keys also allow configuring all loaders centrally.
 def xaeroOverrideKey = "xaero_world_map_version_${project.name}"

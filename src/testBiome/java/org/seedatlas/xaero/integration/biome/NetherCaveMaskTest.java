@@ -26,7 +26,7 @@ public final class NetherCaveMaskTest {
         invalidAreas(); // Invalid inputs must fail even before Minecraft registries exist.
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        check(SharedConstants.getCurrentVersion().name().equals("26.4"), "Requires Minecraft 26.4");
+        check(SharedConstants.getCurrentVersion().name().startsWith("26.4"), "Requires Minecraft 26.4.x");
         identicalVanillaCarvers();
         knownColumnAndNativeFloor();
         samplingAndHaloConsistency();

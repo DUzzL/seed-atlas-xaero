@@ -13,6 +13,7 @@ os="$(uname -s)"
 architecture="$(uname -m)"
 case "$os/$architecture" in
     Linux/x86_64) host_platform="linux-x86_64" ;;
+    Linux/aarch64|Linux/arm64) host_platform="linux-aarch64" ;;
     Darwin/x86_64) host_platform="macos-x86_64" ;;
     Darwin/arm64|Darwin/aarch64) host_platform="macos-aarch64" ;;
     MINGW*/x86_64|MSYS*/x86_64|CYGWIN*/x86_64)
@@ -23,6 +24,9 @@ esac
 
 if [[ -z "$platform" ]]; then
     platform="$host_platform"
+elif [[ "$platform" == android-aarch64 ]]; then
+    # Android is always cross-compiled with the NDK; its tests cannot run on the host.
+    run_tests="OFF"
 elif [[ "$platform" != "$host_platform" ]]; then
     echo "Requested $platform on $os / $architecture ($host_platform)" >&2
     echo "Use a native runner for each resource platform" >&2
@@ -30,7 +34,7 @@ elif [[ "$platform" != "$host_platform" ]]; then
 fi
 
 case "$platform" in
-    windows-x86_64|linux-x86_64|macos-x86_64|macos-aarch64) ;;
+    windows-x86_64|linux-x86_64|linux-aarch64|macos-x86_64|macos-aarch64|android-aarch64) ;;
     *) echo "Unsupported resource platform: $platform" >&2; exit 2 ;;
 esac
 
@@ -46,6 +50,21 @@ if [[ -n "${SEEDATLAS_SOURCE_DIR:-}" ]]; then
     cmake_args+=("-DSEEDATLAS_SOURCE_DIR=$SEEDATLAS_SOURCE_DIR")
 fi
 case "$platform" in
+    android-aarch64)
+        ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_ROOT:-}}}"
+        if [[ -z "$ndk" || ! -f "$ndk/build/cmake/android.toolchain.cmake" ]]; then
+            echo "Set ANDROID_NDK_HOME to an Android NDK (r27 or newer)" >&2
+            exit 2
+        fi
+        # Android launchers (Zalith, Pojav) load the library into a Bionic process.
+        # API 21 is the oldest the NDK supports; 16 KB pages are required on newer devices.
+        cmake_args+=(
+            -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake"
+            -DANDROID_ABI=arm64-v8a
+            -DANDROID_PLATFORM=android-21
+            -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384
+        )
+        ;;
     macos-aarch64)
         cmake_args+=(
             -DCMAKE_OSX_ARCHITECTURES=arm64
@@ -82,6 +101,13 @@ if [[ "$platform" == macos-* ]]; then
     if [[ "$run_tests" == "ON" ]]; then
         SAX_DYLIB="$dylib" /usr/bin/python3 -c \
             'import ctypes, os; lib = ctypes.CDLL(os.environ["SAX_DYLIB"]); assert lib.sax_abi_version() == 6'
+    fi
+fi
+
+if [[ "$platform" == android-aarch64 ]]; then
+    strip_bin="$(find "$ndk/toolchains/llvm/prebuilt" -maxdepth 3 -name llvm-strip 2>/dev/null | head -1 || true)"
+    if [[ -n "$strip_bin" ]]; then
+        "$strip_bin" --strip-debug "$resource_root/seedatlas_xaero.so"
     fi
 fi
 

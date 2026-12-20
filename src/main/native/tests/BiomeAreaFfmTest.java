@@ -213,6 +213,7 @@ public final class BiomeAreaFfmTest {
         assert !SeedAtlasNative.supports(new GameVersion("1.0", "1.0"));
         assert GameVersion.parse("1.20.1").orElseThrow().name().equals("1.20.6");
         assert GameVersion.parse("26.1").orElseThrow().label().equals("1.21.5 – 26.1.2");
+        assert GameVersion.parse("26.4.1").orElseThrow().equals(GameVersion.NEWEST);
         assert GameVersion.parse("1.0").isEmpty() && GameVersion.parse("27.1").isEmpty();
         assert !GameVersion.parse("1.17.1").orElseThrow().hasTerrain() && GameVersion.parse("1.18").orElseThrow().hasTerrain();
         BlockBox box = new BlockBox(-4096, -4096, 4096, 4096);

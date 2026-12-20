@@ -12,12 +12,18 @@ jobs:
         include:
           - os: ubuntu-24.04
             platform: linux-x86_64
+          - os: ubuntu-24.04-arm
+            platform: linux-aarch64
           - os: windows-2025
             platform: windows-x86_64
           - os: macos-15-intel
             platform: macos-x86_64
           - os: macos-15
             platform: macos-aarch64
+          # Cross-compiled with the runner's NDK for Android Java launchers (Zalith, Pojav).
+          - os: ubuntu-24.04
+            platform: android-aarch64
+            cross: true
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
@@ -34,7 +40,29 @@ jobs:
           install: mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja
       - name: Build and test native source (Unix)
         if: runner.os != 'Windows'
-        run: bash scripts/native/build-native.sh ${{ matrix.platform }}
+        run: |
+          if [ "${{ matrix.platform }}" = "android-aarch64" ]; then
+            export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          fi
+          bash scripts/native/build-native.sh ${{ matrix.platform }}
+      - name: Check Android library (Bionic only, 16 KB pages, full ABI)
+        if: matrix.platform == 'android-aarch64'
+        shell: bash
+        run: |
+          ndk="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          lib=build/generated/native-resources/natives/android-aarch64/seedatlas_xaero.so
+          "$bin/llvm-readelf" -h "$lib" | grep -q 'AArch64'
+          if "$bin/llvm-readelf" -d "$lib" | grep NEEDED | grep -v -E '\[lib(c|m|dl)\.so\]'; then
+            echo "Unexpected dependency for Android" >&2; exit 1
+          fi
+          if "$bin/llvm-readelf" -lW "$lib" | grep LOAD | grep -v -E '0x4000$'; then
+            echo "LOAD segments must be 16 KB aligned" >&2; exit 1
+          fi
+          exports="$("$bin/llvm-nm" -D --defined-only "$lib" | awk '{print $3}')"
+          for symbol in $(grep -o '"sax_[a-z_0-9]*"' common/src/main/java/org/seedatlas/xaero/nativeapi/NativeBindings.java | tr -d '"' | sort -u); do
+            grep -qx "$symbol" <<< "$exports" || { echo "Missing export $symbol" >&2; exit 1; }
+          done
       - name: Build and test native source (Windows)
         if: runner.os == 'Windows'
         shell: msys2 {0}
@@ -42,11 +70,14 @@ jobs:
           CMAKE_GENERATOR: Ninja
         run: bash scripts/native/build-native.sh windows-x86_64
       - name: Test checked-in library through Java FFM
+        if: ${{ !matrix.cross && matrix.platform != 'linux-aarch64' }}
         shell: bash
         run: bash ./gradlew nativeSmokeTest
       - name: Test freshly built library through Java FFM
+        if: ${{ !matrix.cross }}
         shell: bash
         run: |
+          mkdir -p common/src/main/resources/natives/${{ matrix.platform }}
           cp build/generated/native-resources/natives/${{ matrix.platform }}/seedatlas_xaero.* common/src/main/resources/natives/${{ matrix.platform }}/
           SAX_REQUIRE_HEIGHTS=1 bash ./gradlew nativeSmokeTest --rerun-tasks
       - uses: actions/upload-artifact@v7
@@ -58,7 +89,7 @@ jobs:
     needs: native
     strategy:
       matrix:
-        loader: [fabric, neoforge]
+        loader: [fabric, forge, neoforge]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -83,7 +114,7 @@ jobs:
           fi
       - uses: actions/upload-artifact@v7
         with:
-          name: seedatlas-xaero-26.4-${{ matrix.loader }}
+          name: seedatlas-xaero-26.4.1-${{ matrix.loader }}
           path: |
             build/libs/
             ${{ matrix.loader }}/build/libs/

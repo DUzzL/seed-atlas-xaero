@@ -42,6 +42,8 @@ public record GameVersion(String name, String first) {
     );
     /** The version this build of the mod runs on, and the engine's newest. */
     public static final GameVersion NEWEST = ALL.getFirst();
+    /** Newest patch release sharing {@link #NEWEST}'s world generation. */
+    private static final int[] NEWEST_RELEASE = {26, 4, 1};
     private static final int[] TERRAIN = {1, 18};
 
     public GameVersion {
@@ -69,7 +71,7 @@ public record GameVersion(String name, String first) {
             return Optional.empty();
         }
         int[] version = parts(input.trim());
-        if (version == null || compare(version, parts(NEWEST.name)) > 0) {
+        if (version == null || compare(version, NEWEST_RELEASE) > 0) {
             return Optional.empty();
         }
         for (GameVersion span : ALL) {

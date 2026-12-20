@@ -42,7 +42,7 @@ public final class OverworldTerrainSamplerTest {
         invalidAreas();
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        check(SharedConstants.getCurrentVersion().name().equals("26.4"), "Requires Minecraft 26.4");
+        check(SharedConstants.getCurrentVersion().name().startsWith("26.4"), "Requires Minecraft 26.4.x");
         lookup = VanillaRegistries.createWorldLookup();
         biomes = MultiNoiseBiomeSource.createFromPreset(lookup.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST)
                 .getOrThrow(MultiNoiseBiomeSourceParameterLists.OVERWORLD));

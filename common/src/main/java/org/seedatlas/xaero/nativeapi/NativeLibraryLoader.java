@@ -42,8 +42,24 @@ final class NativeLibraryLoader {
             SymbolLookup lookup = SymbolLookup.libraryLookup(library, Arena.global());
             return new LoadedNative(library, lookup, platform.resourceDirectory);
         } catch (RuntimeException | UnsatisfiedLinkError error) {
-            throw new NativeException("Could not load native Seed Atlas library from " + library, error);
+            throw new NativeException("Could not load native Seed Atlas library from " + library,
+                withLinkerReason(library, error));
         }
+    }
+
+    /**
+     * SymbolLookup reports only "Cannot open library"; System.load surfaces the dynamic
+     * linker's own reason (wrong ABI, missing dependency), which players can screenshot.
+     */
+    private static Throwable withLinkerReason(Path library, Throwable error) {
+        try {
+            System.load(library.toString());
+        } catch (UnsatisfiedLinkError linkerError) {
+            return linkerError;
+        } catch (RuntimeException ignored) {
+            // Keep the original failure when the probe itself cannot run.
+        }
+        return error;
     }
 
     private static Path extract(Platform platform) {
@@ -158,7 +174,32 @@ final class NativeLibraryLoader {
             if ((os.contains("mac") || os.contains("darwin")) && arm64) {
                 return new Platform("macos-aarch64", "seedatlas_xaero.dylib");
             }
+            if (os.contains("linux") && arm64) {
+                // Android launchers (Zalith, Pojav and their forks) run a JVM that reports plain
+                // "linux", but the process uses Bionic, so it needs a library linked against it.
+                return isAndroid()
+                    ? new Platform("android-aarch64", "seedatlas_xaero.so")
+                    : new Platform("linux-aarch64", "seedatlas_xaero.so");
+            }
             throw new NativeException("Unsupported native platform: " + os + " / " + architecture);
+        }
+
+        /** Detects Android from facts of the OS, since Android JVM ports report os.name "Linux". */
+        private static boolean isAndroid() {
+            try {
+                if (System.getenv("ANDROID_ROOT") != null || System.getenv("ANDROID_DATA") != null) {
+                    return true;
+                }
+                if (System.getProperty("java.vendor", "").toLowerCase(Locale.ROOT).contains("android")
+                    || System.getProperty("java.vm.name", "").toLowerCase(Locale.ROOT).contains("dalvik")) {
+                    return true;
+                }
+                return Files.isRegularFile(Path.of("/system/build.prop"))
+                    || Files.exists(Path.of("/system/bin/linker64"));
+            } catch (RuntimeException ignored) {
+                // A security manager or an unreadable /system must not break detection elsewhere.
+                return false;
+            }
         }
     }
 }

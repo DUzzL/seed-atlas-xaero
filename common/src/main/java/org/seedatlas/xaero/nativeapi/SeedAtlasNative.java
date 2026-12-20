@@ -97,7 +97,31 @@ public final class SeedAtlasNative implements AutoCloseable {
         }
         String platform = System.getProperty("os.name", "unknown") + " / "
             + System.getProperty("os.arch", "unknown");
-        return new NativeStatus(false, "", platform, result.failure.getMessage());
+        return new NativeStatus(false, "", platform, describeFailure(result.failure));
+    }
+
+    /** Joins the failure's cause chain, which is the only diagnostic a player can screenshot. */
+    private static String describeFailure(Throwable failure) {
+        StringBuilder text = new StringBuilder();
+        int depth = 0;
+        String previous = null;
+        for (Throwable current = failure; current != null && depth < 4; current = current.getCause(), depth++) {
+            String message = current.getMessage();
+            // NIO exceptions carry only a path, so the type is the actual reason.
+            String entry = depth == 0 && current instanceof NativeException
+                ? String.valueOf(message)
+                : current.getClass().getSimpleName()
+                    + (message == null || message.isBlank() ? "" : " (" + message + ")");
+            if (entry.equals(previous)) {
+                continue;
+            }
+            if (!text.isEmpty()) {
+                text.append(": ");
+            }
+            text.append(entry);
+            previous = entry;
+        }
+        return text.toString();
     }
 
     /** Returns the native engine/ABI version, or throws when loading failed. */

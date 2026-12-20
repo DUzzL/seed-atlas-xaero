@@ -1,6 +1,6 @@
 plugins {
     id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.150'
+    id 'net.neoforged.moddev' version '2.0.151'
 }
 apply from: '../gradle/loader-common.gradle'
 
@@ -21,7 +21,7 @@ neoForge {
     }
 }
 dependencies {
-    implementation("xaero.map:xaeroworldmap-neoforge-${minecraft_version}:${xaero_world_map_version}") {
+    implementation("xaero.map:xaeroworldmap-neoforge-${xaero_minecraft_version}:${xaero_world_map_version}") {
         exclude group: 'net.neoforged'
     }
 }

@@ -154,5 +154,7 @@
     "screen.seedatlas_xaero.reset_completed.type":  "%1$s completed of type %2$s in %3$s become not completed again.",
     "options.seedatlas_xaero.map_settings":  "Map Settings",
     "options.seedatlas_xaero.seed_atlas_settings":  "Seed Atlas Settings",
-    "tooltip.seedatlas_xaero.map_settings":  "Xaero's World Map settings"
+    "tooltip.seedatlas_xaero.map_settings":  "Xaero's World Map settings",
+    "toast.seedatlas_xaero.server_seed.title":  "Seed Atlas",
+    "toast.seedatlas_xaero.server_seed.description":  "Run /seedatlas seed <seed> to set this server's seed."
 }

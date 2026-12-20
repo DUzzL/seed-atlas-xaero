@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        loader: [fabric, neoforge]
+        loader: [fabric, forge, neoforge]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -28,7 +28,8 @@ jobs:
         id: xaero
         shell: bash
         run: |
-          mc=$(sed -n 's/^minecraft_version=//p' gradle.properties)
+          mc=$(sed -n 's/^xaero_minecraft_version=//p' gradle.properties)
+          [ -n "$mc" ] || mc=$(sed -n 's/^minecraft_version=//p' gradle.properties)
           built=$(sed -n "s/^xaero_world_map_version_${{ matrix.loader }}=//p" gradle.properties)
           [ -n "$built" ] || built=$(sed -n 's/^xaero_world_map_version=//p' gradle.properties)
           base="https://chocolateminecraft.com/maven/xaero/map/xaeroworldmap-${{ matrix.loader }}-$mc"
