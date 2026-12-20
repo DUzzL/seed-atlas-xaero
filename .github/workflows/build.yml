@@ -52,11 +52,14 @@ jobs:
           ndk="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
           bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
           lib=build/generated/native-resources/natives/android-aarch64/seedatlas_xaero.so
-          "$bin/llvm-readelf" -h "$lib" | grep -q 'AArch64'
-          if "$bin/llvm-readelf" -d "$lib" | grep NEEDED | grep -v -E '\[lib(c|m|dl)\.so\]'; then
+          header="$("$bin/llvm-readelf" -h "$lib")"
+          grep -q 'AArch64' <<< "$header"
+          dynamic="$("$bin/llvm-readelf" -d "$lib")"
+          if grep NEEDED <<< "$dynamic" | grep -v -E '\[lib(c|m|dl)\.so\]'; then
             echo "Unexpected dependency for Android" >&2; exit 1
           fi
-          if "$bin/llvm-readelf" -lW "$lib" | grep LOAD | grep -v -E '0x4000$'; then
+          segments="$("$bin/llvm-readelf" -lW "$lib")"
+          if grep LOAD <<< "$segments" | grep -v -E '0x4000$'; then
             echo "LOAD segments must be 16 KB aligned" >&2; exit 1
           fi
           exports="$("$bin/llvm-nm" -D --defined-only "$lib" | awk '{print $3}')"
