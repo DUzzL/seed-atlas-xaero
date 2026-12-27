@@ -144,6 +144,7 @@ public final class SeedAtlasXaeroIntegration {
             return;
         }
         observedMapScale = scale;
+        if (SeedAtlasBiomeOverlayRenderer.INSTANCE.showsThreeD()) return;
         SeedAtlasBiomeOverlayRenderer.INSTANCE.observeView(
             level, cameraX, cameraZ, scale, viewportWidth, viewportHeight);
     }

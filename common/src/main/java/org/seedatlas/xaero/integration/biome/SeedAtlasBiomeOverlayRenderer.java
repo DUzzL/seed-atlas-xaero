@@ -23,6 +23,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -123,6 +125,11 @@ public final class SeedAtlasBiomeOverlayRenderer extends ElementRenderer<
     private long lastViewEnsureNanos;
     private long lastBackgroundEnsureNanos;
     private BackgroundRequest lastBackgroundRequest;
+    /** Render thread: the 3D view drew this layer since the last 2D pass, which it covers entirely. */
+    private boolean drewThreeD;
+    private SeedRelief.Camera camera3D;
+    /** Block under the mouse in the 3D view as {x, z}; null in 2D. */
+    private int[] mouse3D;
 
     private SeedAtlasBiomeOverlayRenderer() {
         this(new OverlayContext(), new ProbeProvider(), new ProbeReader());
@@ -143,6 +150,8 @@ public final class SeedAtlasBiomeOverlayRenderer extends ElementRenderer<
             this.currentView = null;
             this.viewportDesired = Set.of();
             cancelQueuedViewportTasks(Set.of());
+            this.drewThreeD = false;
+            this.mouse3D = null;
         }
     }
 
@@ -416,6 +425,12 @@ public final class SeedAtlasBiomeOverlayRenderer extends ElementRenderer<
         boolean focused = this.highlightMask.length != 0;
         boolean overlayExplored = SeedAtlasClientState.config().overlayExplored();
         if (aboveTerrain != (focused || overlayExplored)) return;
+        if (this.drewThreeD) {
+            // Two different viewports per frame would keep cancelling each other's tiles.
+            this.drewThreeD = false;
+            return;
+        }
+        this.mouse3D = null;
         Minecraft minecraft = Minecraft.getInstance();
         observeView(dimension, cameraX, cameraZ, scale,
             guiWidth(minecraft), guiHeight(minecraft));
@@ -452,6 +467,92 @@ public final class SeedAtlasBiomeOverlayRenderer extends ElementRenderer<
         }
         // Flush while the terrain framebuffer and its projection are active.
         rendererProvider.draw(renderer);
+    }
+
+    /** True between a 3D frame and the next 2D pass: the 2D viewport is not on screen. */
+    public boolean showsThreeD() {
+        return this.drewThreeD;
+    }
+
+    /** Same layer as {@link #renderBackground}, as relief in an oblique view on a black background. */
+    public void render3D(GuiRenderState target, SeedRelief.Camera camera, int light, boolean aboveTerrain) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!this.mapActive || SeedAtlasXaeroIntegration.isHeavyWorkPaused()
+            || !SeedAtlasXaeroIntegration.isLayerActive() || minecraft.level == null || !camera.valid()) {
+            return;
+        }
+        boolean focused = this.highlightMask.length != 0;
+        if (aboveTerrain != (focused || SeedAtlasClientState.config().overlayExplored())) return;
+        ResourceKey<Level> level = minecraft.level.dimension();
+        Dimension dimension = SeedAtlasXaeroIntegration.nativeDimension(level);
+        if (dimension == null) return;
+
+        int lowest = SeedRelief.lowest(dimension);
+        int highest = SeedRelief.highest(dimension);
+        double north = camera.zAt(0, lowest);
+        double south = camera.zAt(camera.height(), highest);
+        int guiScale = minecraft.getWindow().getGuiScale();
+        double scale = camera.zoom() * guiScale;
+        observeView(level, camera.centerU(), (north + south) / 2, scale,
+            camera.width() * guiScale, (int)Math.ceil((south - north) * scale));
+        drainUploads();
+        ViewRequest view = this.currentView;
+        this.context.slices = view == null ? List.of() : buildSlices(view);
+        trimTextureCache(protectedTileKeys(this.context.slices));
+        this.camera3D = camera;
+        this.drewThreeD = true;
+
+        float opacity = focused ? 1.0F : SeedAtlasClientState.config().opacityFraction();
+        // Below the terrain only black is behind: darkening equals blending, without ridges showing through.
+        int color = aboveTerrain ? ARGB.color(Math.round(opacity * 255), light)
+            : ARGB.color(255, Math.round(ARGB.red(light) * opacity),
+                Math.round(ARGB.green(light) * opacity), Math.round(ARGB.blue(light) * opacity));
+        boolean skirt = dimension != Dimension.END && (!aboveTerrain || opacity >= 1.0F);
+        for (OverlaySlice slice : this.context.slices) {
+            GpuTile tile = slice.source;
+            long size = slice.maxX - slice.minX;
+            int cell = tile.tops == null ? (int)size
+                : SeedRelief.cellSize(camera.zoom(), tile.key.sampleStep, size);
+            float textureSize = tile.key.textureSize;
+            float[] mesh = SeedRelief.mesh(camera, tile::topAt, slice.minX, slice.minZ, slice.maxX, slice.maxZ, cell,
+                lowest, highest, slice.u0 / textureSize, slice.v0 / textureSize,
+                slice.u1 / textureSize, slice.v1 / textureSize, 1.0F / textureSize, skirt);
+            if (mesh.length == 0) continue;
+            SeedRelief.Element element = SeedRelief.Element.of(
+                TextureSetup.singleTexture(tile.texture.textureView(), tile.texture.sampler()), mesh, color, camera);
+            if (element.bounds() != null) target.addGuiElement(element);
+        }
+    }
+
+    /** Predicted ground drawn at a column of the 3D view, or the fallback where nothing is drawn. */
+    public double groundY3D(double x, double z, double fallback) {
+        if (!this.drewThreeD) return fallback;
+        float y = topAt((long)Math.floor(x), (long)Math.floor(z));
+        return Float.isNaN(y) ? fallback : y;
+    }
+
+    /** Remembers the block under the mouse; returns {x, y, z} only when it is predicted ground. */
+    public int[] pick3D(boolean explored, int x, int z, double mouseX, double mouseY) {
+        this.mouse3D = null;
+        ViewRequest view = this.currentView;
+        if (!this.drewThreeD || view == null) return null;
+        if (explored) {
+            this.mouse3D = new int[]{x, z};
+            return null;
+        }
+        int[] block = SeedRelief.pick(this.camera3D, this::topAt, mouseX, mouseY,
+            SeedRelief.lowest(view.dimension), SeedRelief.highest(view.dimension));
+        if (block != null) this.mouse3D = new int[]{block[0], block[2]};
+        return block;
+    }
+
+    private float topAt(long x, long z) {
+        for (OverlaySlice slice : this.context.slices) {
+            if (x >= slice.minX && x < slice.maxX && z >= slice.minZ && z < slice.maxZ) {
+                return slice.source.topAt(x, z);
+            }
+        }
+        return Float.NaN;
     }
 
     @Override
@@ -779,7 +880,7 @@ public final class SeedAtlasBiomeOverlayRenderer extends ElementRenderer<
                 // The texture is uploaded synchronously; the image is no longer needed.
                 image.close();
                 image = null;
-                this.textureCache.put(cpu.key, new GpuTile(cpu.key, texture, cpu.biomeIds, cpu.complete));
+                this.textureCache.put(cpu.key, new GpuTile(cpu.key, texture, cpu.biomeIds, cpu.tops, cpu.complete));
                 if (old != null) old.close();
                 texture = null;
                 ++uploaded;
@@ -1239,7 +1340,9 @@ public final class SeedAtlasBiomeOverlayRenderer extends ElementRenderer<
                     // Nether floors and End islands take far longer than biomes: the first pass shows
                     // flat biomes at once and the refinement pass adds the terrain.
                     boolean deferred = this.key.dimension != Dimension.OVERWORLD && !this.refining;
-                    if (!hasSurface && !deferred && this.terrainStyle && this.highlightMask.length == 0 && this.key.sampleStep < 64
+                    // Focus mode is drawn flat in 2D, but still needs the cheap Overworld heights in 3D.
+                    if (!hasSurface && !deferred && this.terrainStyle && this.key.sampleStep < 64
+                        && (this.highlightMask.length == 0 || this.key.dimension == Dimension.OVERWORLD)
                         && (nether ? session.supportsNetherFloor() && this.key.sampleStep <= 16
                             : (this.key.dimension == Dimension.OVERWORLD
                                 || this.key.dimension == Dimension.END && this.key.sampleStep <= 8)
@@ -1338,6 +1441,7 @@ public final class SeedAtlasBiomeOverlayRenderer extends ElementRenderer<
                             this.sequence,
                             ids,
                             pixels,
+                            SeedRelief.groundTops(this.key.dimension, surface != null ? surface.heights() : heightsOut[0]),
                             this.refining || !needsSurfaceRefinement(this.key.dimension, this.terrainStyle,
                                 this.highlightMask.length != 0, this.key.sampleStep)));
                 }
@@ -1553,8 +1657,9 @@ public final class SeedAtlasBiomeOverlayRenderer extends ElementRenderer<
 
         @Override
         public Tooltip getTooltip(OverlayProbe probe, OverlayContext context, boolean overMenu) {
-            int blockX = (int)Math.floor(context.mouseX);
-            int blockZ = (int)Math.floor(context.mouseZ);
+            int[] mouse = INSTANCE.mouse3D;
+            int blockX = mouse != null ? mouse[0] : (int)Math.floor(context.mouseX);
+            int blockZ = mouse != null ? mouse[1] : (int)Math.floor(context.mouseZ);
             BiomeSample biome = SeedAtlasXaeroIntegration.biomeAtCached(
                 context.dimension, blockX, blockZ);
             if (biome == null) {
@@ -1573,13 +1678,25 @@ public final class SeedAtlasBiomeOverlayRenderer extends ElementRenderer<
         private final TileKey key;
         private final TextureResources texture;
         private final short[] biomeIds;
+        /** Ground tops with a one-sample halo, or null when the tile is flat. */
+        private final short[] tops;
         private final boolean complete;
 
-        private GpuTile(TileKey key, TextureResources texture, short[] biomeIds, boolean complete) {
+        private GpuTile(TileKey key, TextureResources texture, short[] biomeIds, short[] tops, boolean complete) {
             this.key = key;
             this.texture = texture;
             this.biomeIds = biomeIds;
+            this.tops = tops;
             this.complete = complete;
+        }
+
+        /** Valid up to and including the far edges, so neighbouring tiles share their border heights. */
+        private float topAt(long x, long z) {
+            if (this.tops == null) return SeedRelief.flatLevel(this.key.dimension);
+            int column = (int)Math.floorDiv(x - this.key.originBlockX, this.key.sampleStep) + 1;
+            int row = (int)Math.floorDiv(z - this.key.originBlockZ, this.key.sampleStep) + 1;
+            short top = this.tops[row * (this.key.textureSize + 2) + column];
+            return top == SeedRelief.VOID ? Float.NaN : top;
         }
 
         private boolean contains(int blockX, int blockZ) {
@@ -1622,6 +1739,7 @@ public final class SeedAtlasBiomeOverlayRenderer extends ElementRenderer<
         short[] biomeIds,
         /** NativeImage memory order (ABGR), already converted on the worker. */
         int[] abgr,
+        short[] tops,
         boolean complete
     ) {
     }
