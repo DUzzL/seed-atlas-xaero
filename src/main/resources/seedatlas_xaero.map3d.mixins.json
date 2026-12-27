@@ -1,0 +1,10 @@
+{
+  "required": false,
+  "package": "org.seedatlas.xaero.fabric.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "Diorama3DMixin",
+    "MarkerPointsMixin"
+  ],
+  "minVersion": "0.8.7"
+}

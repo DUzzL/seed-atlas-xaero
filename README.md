@@ -9,6 +9,7 @@ biomes and structure markers in the fullscreen Xaero's World Map.
 
 - Fabric API (Fabric only)
 - Xaero's World Map 1.47.5 or newer on Fabric, 1.47.7 or newer on NeoForge, and 1.47.8 or newer on Forge for Minecraft 26.4 / 26.4.1
+- Optional, Fabric: [Xaero's Map: 3D](https://www.curseforge.com/minecraft/mc-mods/xaeros-map-3d) also shows the seed layer in its 3D view
 
 ## Supported versions
 

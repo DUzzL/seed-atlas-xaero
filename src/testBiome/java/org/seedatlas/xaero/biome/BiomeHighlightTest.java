@@ -8,12 +8,14 @@ import org.seedatlas.xaero.integration.StateRevisionTracker;
 import org.seedatlas.xaero.integration.biome.BiomeHighlighter;
 import org.seedatlas.xaero.integration.biome.BiomeTerrainStyler;
 import org.seedatlas.xaero.integration.biome.BiomeViewportTest;
+import org.seedatlas.xaero.integration.biome.SeedReliefTest;
 import org.seedatlas.xaero.integration.biome.EndTerrainStylerTest;
 
 /** Verifies the Seed Atlas style highlight colours without opening a Minecraft client. */
 public final class BiomeHighlightTest {
     public static void main(String[] args) {
         BiomeViewportTest.run();
+        SeedReliefTest.run();
         EndTerrainStylerTest.run();
         surfaceStyling();
         int[] argb = {0xFF3E6B3E, 0xFF2C4C6B, 0xFF808080};
